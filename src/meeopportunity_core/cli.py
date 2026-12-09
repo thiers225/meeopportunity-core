@@ -21,6 +21,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("queries", nargs="*", metavar="QUERY", help="Search queries")
     parser.add_argument(
+        "--max-queries", metavar="N", type=int, help="Limit distinct queries per collection"
+    )
+    parser.add_argument(
         "--exclude-expired", action="store_true", help="Exclude past deadlines"
     )
     parser.add_argument(
@@ -34,6 +37,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_intermixed_args(argv)
     if not args.queries:
+        if args.max_queries is not None:
+            parser.error("--max-queries requires a search query")
         if args.euraxess_text is not None:
             parser.error("--euraxess-text requires a search query")
         if args.exclude_expired:
@@ -45,6 +50,13 @@ def main(argv: list[str] | None = None) -> int:
 
     if any(not query.strip() for query in args.queries):
         parser.error("search queries must not be blank")
+
+    query_count = len({query.strip() for query in args.queries})
+    if args.max_queries is not None:
+        if args.max_queries < 1:
+            parser.error("--max-queries must be a positive integer")
+        if query_count > args.max_queries:
+            parser.error(f"{query_count} distinct queries exceed the limit of {args.max_queries}")
 
     api_key = os.environ.get("SERPAPI_API_KEY", "").strip()
     if not api_key:
@@ -82,7 +94,7 @@ def main(argv: list[str] | None = None) -> int:
                         "started_at": started_at.isoformat(),
                         "finished_at": datetime.now(UTC).isoformat(),
                         "status": "failed" if opportunities is None else "success",
-                        "query_count": len({query.strip() for query in args.queries}),
+                        "query_count": query_count,
                         "opportunity_count": (
                             len(opportunities) if opportunities is not None else None
                         ),
