@@ -1,5 +1,6 @@
 import json
 from datetime import UTC, date, datetime
+from types import SimpleNamespace
 
 import pytest
 
@@ -33,6 +34,7 @@ def test_search_prints_json(monkeypatch, capsys):
 
     monkeypatch.setenv("SERPAPI_API_KEY", "test-key")
     monkeypatch.setattr(cli, "collect_opportunities", collect)
+    monkeypatch.setattr(cli, "date", SimpleNamespace(today=lambda: date(2027, 3, 31)))
 
     assert cli.main(["funded PhD"]) == 0
     output = capsys.readouterr()
@@ -41,6 +43,7 @@ def test_search_prints_json(monkeypatch, capsys):
             "title": "PhD en écologie",
             "source_url": "https://euraxess.ec.europa.eu/jobs/123456",
             "deadline": None,
+            "deadline_status": "unknown",
             "source_provider": "serpapi",
             "source_page_type": "job_offer",
             "collected_at": "2026-12-09T05:00:00+00:00",
@@ -49,12 +52,38 @@ def test_search_prints_json(monkeypatch, capsys):
             "title": "PhD in Chemistry",
             "source_url": "https://university.example/phd/2",
             "deadline": "2027-03-31",
+            "deadline_status": "not_passed",
             "source_provider": None,
             "source_page_type": None,
             "collected_at": None,
         },
     ]
     assert output.err == ""
+
+
+def test_exclude_expired_keeps_today_and_unknown_deadlines(monkeypatch, capsys):
+    today = date(2027, 3, 31)
+
+    def collect(query, *, api_key, client):
+        return [
+            Opportunity("Expired", "https://university.example/old", date(2027, 3, 30)),
+            Opportunity("Today", "https://university.example/today", today),
+            Opportunity("Unknown", "https://university.example/unknown", None),
+        ]
+
+    monkeypatch.setenv("SERPAPI_API_KEY", "test-key")
+    monkeypatch.setattr(cli, "collect_opportunities", collect)
+    monkeypatch.setattr(cli, "date", SimpleNamespace(today=lambda: today))
+
+    assert cli.main(["funded PhD"]) == 0
+    results = json.loads(capsys.readouterr().out)
+    assert [item["deadline_status"] for item in results] == [
+        "expired", "not_passed", "unknown"
+    ]
+
+    assert cli.main(["funded PhD", "--exclude-expired"]) == 0
+    results = json.loads(capsys.readouterr().out)
+    assert [item["title"] for item in results] == ["Today", "Unknown"]
 
 
 def test_search_requires_api_key(monkeypatch, capsys):

@@ -2,6 +2,7 @@ import argparse
 import json
 import os
 import sys
+from datetime import date
 from pathlib import Path
 
 import httpx
@@ -19,6 +20,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("query", nargs="?", help="Search query")
     parser.add_argument(
+        "--exclude-expired", action="store_true", help="Exclude past deadlines"
+    )
+    parser.add_argument(
         "--euraxess-text",
         nargs=2,
         metavar=("URL", "FILE"),
@@ -28,6 +32,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.query is None:
         if args.euraxess_text is not None:
             parser.error("--euraxess-text requires a search query")
+        if args.exclude_expired:
+            parser.error("--exclude-expired requires a search query")
         print("Hello from meeopportunity-core!")
         return 0
 
@@ -63,20 +69,27 @@ def main(argv: list[str] | None = None) -> int:
         else:
             print("EURAXESS offer URL not found in the search results", file=sys.stderr)
 
-    results = [
-        {
-            "title": opportunity.title,
-            "source_url": opportunity.source_url,
-            "deadline": (
-                opportunity.deadline.isoformat() if opportunity.deadline else None
-            ),
-            "source_provider": opportunity.source_provider,
-            "source_page_type": opportunity.source_page_type,
-            "collected_at": (
-                opportunity.collected_at.isoformat() if opportunity.collected_at else None
-            ),
-        }
-        for opportunity in opportunities
-    ]
+    today = date.today()
+    results = []
+    for opportunity in opportunities:
+        deadline_status = opportunity.deadline_status(today)
+        if args.exclude_expired and deadline_status == "expired":
+            continue
+        results.append(
+            {
+                "title": opportunity.title,
+                "source_url": opportunity.source_url,
+                "deadline": (
+                    opportunity.deadline.isoformat() if opportunity.deadline else None
+                ),
+                "deadline_status": deadline_status,
+                "source_provider": opportunity.source_provider,
+                "source_page_type": opportunity.source_page_type,
+                "collected_at": (
+                    opportunity.collected_at.isoformat()
+                    if opportunity.collected_at else None
+                ),
+            }
+        )
     print(json.dumps(results, indent=2))
     return 0

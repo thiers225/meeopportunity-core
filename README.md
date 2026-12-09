@@ -31,6 +31,8 @@ uv run --locked meeopportunity-core "funded PhD in environmental science"
 
 La commande écrit les annonces candidates sur la sortie standard sous forme de tableau JSON. Une échéance inconnue apparaît comme `null`.
 
+Le champ `deadline_status` vaut `expired` si la date précède celle du jour, `not_passed` si elle tombe aujourd’hui ou plus tard, et `unknown` si elle est absente. La CLI compare les dates à la date locale de la machine avec une précision au jour. Ajoute `--exclude-expired` pour écarter uniquement les échéances dépassées. La disponibilité de l’offre reste à vérifier sur la fiche source.
+
 Chaque résultat SerpApi inclut `source_provider` (`serpapi`) et `collected_at` (horodatage UTC au format ISO 8601). Les résultats d’une même réponse partagent cet horodatage.
 
 Le champ `source_page_type` est déduit de l’URL pour les formats EURAXESS reconnus. Il vaut `job_offer` pour une fiche d’offre, `funding` pour une fiche de financement, `news` pour un article et `null` quand le format est inconnu. La classification conserve aussi les résultats de type inconnu et préserve les URL d’origine.
