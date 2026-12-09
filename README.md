@@ -2,7 +2,7 @@
 
 MeeOpportunity Core est un moteur Python de collecte et de traitement d’annonces d’opportunités à l’international. Le périmètre initial couvre les doctorats et les bourses doctorales.
 
-**État du projet** — Le Core peut collecter, normaliser et dédupliquer les annonces candidates d’une page de résultats SerpApi. La collecte se lance depuis la ligne de commande ou depuis Python.
+**État du projet** — Le Core peut collecter, normaliser et dédupliquer les annonces candidates de plusieurs requêtes SerpApi. La collecte se lance depuis la ligne de commande ou depuis Python.
 
 ## Rôle du Core
 
@@ -30,6 +30,14 @@ uv run --locked meeopportunity-core "funded PhD in environmental science"
 ```
 
 La commande écrit les annonces candidates sur la sortie standard sous forme de tableau JSON. Une échéance inconnue apparaît comme `null`.
+
+Pour regrouper plusieurs recherches, passe chaque requête entre guillemets.
+
+```powershell
+uv run --locked meeopportunity-core "funded PhD in ecology" "doctoral scholarships in chemistry"
+```
+
+Le Core demande une page à SerpApi par requête distincte et déduplique les résultats sur l’ensemble du lot. Une erreur SerpApi interrompt le lot avant l’écriture du JSON.
 
 Le champ `deadline_status` vaut `expired` si la date précède celle du jour, `not_passed` si elle tombe aujourd’hui ou plus tard, et `unknown` si elle est absente. La CLI compare les dates à la date locale de la machine avec une précision au jour. Ajoute `--exclude-expired` pour écarter uniquement les échéances dépassées. La disponibilité de l’offre reste à vérifier sur la fiche source.
 

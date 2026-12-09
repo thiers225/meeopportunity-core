@@ -1,6 +1,9 @@
 import httpx
 
-from meeopportunity_core.ingestion import collect_opportunities
+from meeopportunity_core.ingestion import (
+    collect_opportunities,
+    collect_opportunity_batch,
+)
 from meeopportunity_core.models import Opportunity
 
 
@@ -52,3 +55,30 @@ def test_collects_normalized_opportunities_without_duplicates():
             collected_at=first.collected_at,
         ),
     ]
+
+
+def test_collects_distinct_queries_and_deduplicates_across_responses():
+    queries = []
+
+    def respond(request):
+        query = request.url.params["q"]
+        queries.append(query)
+        results = {
+            "ecology": [
+                {"title": "First title", "link": "https://university.example/phd#overview"},
+            ],
+            "chemistry": [
+                {"title": "Duplicate", "link": "https://university.example/phd"},
+                {"title": "Another offer", "link": "https://university.example/other"},
+            ],
+        }
+        return httpx.Response(200, json={"organic_results": results[query]})
+
+    with httpx.Client(transport=httpx.MockTransport(respond)) as client:
+        opportunities = collect_opportunity_batch(
+            [" ecology ", "chemistry", "ecology"], api_key="test-key", client=client
+        )
+
+    assert queries == ["ecology", "chemistry"]
+    assert [result.title for result in opportunities] == ["First title", "Another offer"]
+    assert opportunities[0].source_url == "https://university.example/phd#overview"
