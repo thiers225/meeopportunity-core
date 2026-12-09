@@ -1,5 +1,5 @@
 import json
-from datetime import date
+from datetime import UTC, date, datetime
 
 import pytest
 
@@ -20,7 +20,13 @@ def test_search_prints_json(monkeypatch, capsys):
         assert query == "funded PhD"
         assert api_key == "test-key"
         return [
-            Opportunity("PhD en écologie", "https://university.example/phd/1", None),
+            Opportunity(
+                "PhD en écologie",
+                "https://university.example/phd/1",
+                None,
+                source_provider="serpapi",
+                collected_at=datetime(2026, 12, 9, 5, 0, tzinfo=UTC),
+            ),
             Opportunity("PhD in Chemistry", "https://university.example/phd/2", date(2027, 3, 31)),
         ]
 
@@ -34,11 +40,15 @@ def test_search_prints_json(monkeypatch, capsys):
             "title": "PhD en écologie",
             "source_url": "https://university.example/phd/1",
             "deadline": None,
+            "source_provider": "serpapi",
+            "collected_at": "2026-12-09T05:00:00+00:00",
         },
         {
             "title": "PhD in Chemistry",
             "source_url": "https://university.example/phd/2",
             "deadline": "2027-03-31",
+            "source_provider": None,
+            "collected_at": None,
         },
     ]
     assert output.err == ""

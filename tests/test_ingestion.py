@@ -32,11 +32,22 @@ def test_collects_normalized_opportunities_without_duplicates():
             "funded PhD", api_key="test-key", client=client
         )
 
+    first, second = opportunities
+    assert first.collected_at is not None
+    assert first.collected_at == second.collected_at
     assert opportunities == [
         Opportunity(
             "Funded PhD in Ecology",
             "https://university.example/phd?id=1#requirements",
             None,
+            source_provider="serpapi",
+            collected_at=first.collected_at,
         ),
-        Opportunity("PhD in Chemistry", "https://university.example/phd?id=2", None),
+        Opportunity(
+            "PhD in Chemistry",
+            "https://university.example/phd?id=2",
+            None,
+            source_provider="serpapi",
+            collected_at=first.collected_at,
+        ),
     ]

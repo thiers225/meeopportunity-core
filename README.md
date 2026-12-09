@@ -31,6 +31,8 @@ uv run --locked meeopportunity-core "funded PhD in environmental science"
 
 La commande écrit les annonces candidates sur la sortie standard sous forme de tableau JSON. Une échéance inconnue apparaît comme `null`.
 
+Chaque résultat SerpApi inclut `source_provider` (`serpapi`) et `collected_at` (horodatage UTC au format ISO 8601). Les résultats d’une même réponse partagent cet horodatage.
+
 ### Depuis Python
 
 ```python
