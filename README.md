@@ -51,6 +51,12 @@ Ajoute `--run-log collectes.jsonl` pour enregistrer un résumé de chaque collec
 
 Ajoute `--database opportunites.sqlite3` pour enregistrer le lot dans une base SQLite locale avant le filtrage de la sortie JSON. Le Core utilise la même clé d’URL canonique entre les collectes, conserve la première URL d’origine et préserve une échéance connue lorsqu’une nouvelle collecte ne la renseigne pas.
 
+Pour relire la base locale sans clé SerpApi ni accès réseau, utilise `--list-stored`. La commande renvoie le même format JSON, avec les collectes les plus récentes en premier. L’option `--exclude-expired` s’applique aussi à cette lecture.
+
+```powershell
+uv run --locked meeopportunity-core --list-stored opportunites.sqlite3 --exclude-expired
+```
+
 Le champ `deadline_status` vaut `expired` si la date précède celle du jour, `not_passed` si elle tombe aujourd’hui ou plus tard, et `unknown` si elle est absente. La CLI compare les dates à la date locale de la machine avec une précision au jour. Ajoute `--exclude-expired` pour écarter uniquement les échéances dépassées. La disponibilité de l’offre reste à vérifier sur la fiche source.
 
 Chaque résultat SerpApi inclut `source_provider` (`serpapi`) et `collected_at` (horodatage UTC au format ISO 8601). Les résultats d’une même réponse partagent cet horodatage.
