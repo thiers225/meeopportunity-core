@@ -54,6 +54,8 @@ with httpx.Client(timeout=15.0) as client:
 
 Le résultat contient des annonces candidates dédupliquées dans l’ordre de découverte. Pour chaque doublon, le Core conserve la première annonce et son URL source d’origine.
 
+Pour enrichir une fiche EURAXESS dont tu disposes déjà du texte, utilise `enrich_job_offer_deadline(opportunity, page_text)` depuis `meeopportunity_core.sources.euraxess`. La fonction lit la date locale dans le champ `Application Deadline`. Les échéances absentes ou ambiguës restent inconnues. La commande de collecte se limite aux résultats SerpApi et la fonction d’enrichissement travaille sur le texte fourni.
+
 ## Licence
 
 Le Core est distribué sous [licence Apache 2.0](LICENSE). Les droits sur les données collectées dépendent de chaque source.
