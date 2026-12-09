@@ -57,6 +57,12 @@ Pour relire la base locale sans clé SerpApi ni accès réseau, utilise `--list-
 uv run --locked meeopportunity-core --list-stored opportunites.sqlite3 --exclude-expired
 ```
 
+Tu peux combiner `--search` pour rechercher du texte dans les titres sans tenir compte des majuscules, `--page-type` pour garder un type précis et `--exclude-expired` pour retirer les échéances dépassées. Si aucun résultat ne correspond, la commande renvoie `[]`.
+
+```powershell
+uv run --locked meeopportunity-core --list-stored opportunites.sqlite3 --search "écologie" --page-type job_offer --exclude-expired
+```
+
 Le champ `deadline_status` vaut `expired` si la date précède celle du jour, `not_passed` si elle tombe aujourd’hui ou plus tard, et `unknown` si elle est absente. La CLI compare les dates à la date locale de la machine avec une précision au jour. Ajoute `--exclude-expired` pour écarter uniquement les échéances dépassées. La disponibilité de l’offre reste à vérifier sur la fiche source.
 
 Chaque résultat SerpApi inclut `source_provider` (`serpapi`) et `collected_at` (horodatage UTC au format ISO 8601). Les résultats d’une même réponse partagent cet horodatage.
