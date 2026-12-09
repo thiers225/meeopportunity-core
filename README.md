@@ -39,6 +39,12 @@ uv run --locked meeopportunity-core "funded PhD in ecology" "doctoral scholarshi
 
 Le Core demande une page à SerpApi par requête distincte et déduplique les résultats sur l’ensemble du lot. Une erreur SerpApi interrompt le lot avant l’écriture du JSON.
 
+Pour rejouer le même lot, enregistre les requêtes dans un fichier UTF-8, une par ligne. Les lignes vides et celles qui commencent par `#` sont ignorées. Tu peux combiner le fichier avec des requêtes passées dans la commande. Le Core traite d’abord les requêtes de la commande, puis celles du fichier.
+
+```powershell
+uv run --locked meeopportunity-core --query-file requetes.txt --max-queries 10 --run-log collectes.jsonl
+```
+
 Ajoute `--max-queries N` pour limiter le nombre de requêtes distinctes d’une collecte. Si le lot dépasse ce plafond, la CLI le refuse avant tout appel à SerpApi. Le plafond s’applique à cette exécution.
 
 Ajoute `--run-log collectes.jsonl` pour enregistrer un résumé de chaque collecte. Le journal local ajoute une ligne JSON par exécution avec les horodatages UTC, le statut, le nombre de requêtes distinctes demandées et le nombre d’annonces dédupliquées avant filtrage (`null` si le lot échoue). Il ne contient ni la clé API ni le texte des requêtes.

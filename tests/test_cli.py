@@ -192,3 +192,36 @@ def test_query_limit_counts_only_distinct_queries(monkeypatch, capsys):
     output = capsys.readouterr()
     assert json.loads(output.out) == []
     assert output.err == ""
+
+
+def test_can_collect_queries_from_a_utf8_file(monkeypatch, capsys, tmp_path):
+    def collect(queries, *, api_key, client):
+        assert queries == ["doctorat en écologie", "PhD in chemistry"]
+        return []
+
+    query_file = tmp_path / "queries.txt"
+    query_file.write_text(
+        "# Research queries\n\n  doctorat en écologie  \nPhD in chemistry\n",
+        encoding="utf-8-sig",
+    )
+    monkeypatch.setenv("SERPAPI_API_KEY", "test-key")
+    monkeypatch.setattr(cli, "collect_opportunity_batch", collect)
+
+    assert cli.main(["--query-file", str(query_file)]) == 0
+    assert json.loads(capsys.readouterr().out) == []
+
+
+def test_query_limit_includes_file_and_positional_queries(monkeypatch, capsys, tmp_path):
+    def unexpected_collection(*args, **kwargs):
+        pytest.fail("An over-limit batch must not call SerpApi")
+
+    query_file = tmp_path / "queries.txt"
+    query_file.write_text("ecology\nchemistry\n", encoding="utf-8")
+    monkeypatch.setenv("SERPAPI_API_KEY", "test-key")
+    monkeypatch.setattr(cli, "collect_opportunity_batch", unexpected_collection)
+
+    with pytest.raises(SystemExit) as error:
+        cli.main(["ecology", "--query-file", str(query_file), "--max-queries", "1"])
+
+    assert error.value.code == 2
+    assert "2 distinct queries exceed the limit of 1" in capsys.readouterr().err

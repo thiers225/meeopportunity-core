@@ -21,6 +21,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("queries", nargs="*", metavar="QUERY", help="Search queries")
     parser.add_argument(
+        "--query-file", metavar="FILE", type=Path, help="Read search queries from a UTF-8 file"
+    )
+    parser.add_argument(
         "--max-queries", metavar="N", type=int, help="Limit distinct queries per collection"
     )
     parser.add_argument(
@@ -36,7 +39,18 @@ def main(argv: list[str] | None = None) -> int:
         help="Read a deadline from a local UTF-8 text file for a matching EURAXESS offer",
     )
     args = parser.parse_intermixed_args(argv)
-    if not args.queries:
+    queries = args.queries
+    if args.query_file is not None:
+        try:
+            query_text = args.query_file.read_text(encoding="utf-8-sig")
+        except (OSError, UnicodeError):
+            parser.error("could not read the query file as UTF-8")
+        lines = (line.strip() for line in query_text.splitlines())
+        queries.extend(line for line in lines if line and not line.startswith("#"))
+        if not queries:
+            parser.error("the query file contains no search queries")
+
+    if not queries:
         if args.max_queries is not None:
             parser.error("--max-queries requires a search query")
         if args.euraxess_text is not None:
@@ -48,10 +62,10 @@ def main(argv: list[str] | None = None) -> int:
         print("Hello from meeopportunity-core!")
         return 0
 
-    if any(not query.strip() for query in args.queries):
+    if any(not query.strip() for query in queries):
         parser.error("search queries must not be blank")
 
-    query_count = len({query.strip() for query in args.queries})
+    query_count = len({query.strip() for query in queries})
     if args.max_queries is not None:
         if args.max_queries < 1:
             parser.error("--max-queries must be a positive integer")
@@ -86,7 +100,7 @@ def main(argv: list[str] | None = None) -> int:
             try:
                 with httpx.Client(timeout=15.0) as client:
                     opportunities = collect_opportunity_batch(
-                        args.queries, api_key=api_key, client=client
+                        queries, api_key=api_key, client=client
                     )
             finally:
                 if log is not None:
