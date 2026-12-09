@@ -69,6 +69,32 @@ def test_search_requires_api_key(monkeypatch, capsys):
     assert "SERPAPI_API_KEY" in output.err
 
 
+def test_enriches_only_the_matching_euraxess_offer(monkeypatch, capsys, tmp_path):
+    source_url = "https://euraxess.ec.europa.eu/jobs/123456"
+    other_url = "https://euraxess.ec.europa.eu/jobs/654321"
+    page = tmp_path / "offer.txt"
+    page.write_text(
+        "Application Deadline\n7 Dec 2027 - 23:59 (Europe/Lisbon)", encoding="utf-8"
+    )
+
+    def collect(query, *, api_key, client):
+        return [
+            Opportunity("PhD in Chemistry", other_url, None),
+            Opportunity("PhD in Ecology", source_url, None),
+        ]
+
+    monkeypatch.setenv("SERPAPI_API_KEY", "test-key")
+    monkeypatch.setattr(cli, "collect_opportunities", collect)
+
+    assert cli.main(["funded PhD", "--euraxess-text", source_url, str(page)]) == 0
+    output = capsys.readouterr()
+    assert [result["deadline"] for result in json.loads(output.out)] == [
+        None,
+        "2027-12-07",
+    ]
+    assert output.err == ""
+
+
 def test_search_reports_provider_failure_on_stderr(monkeypatch, capsys):
     def fail(*args, **kwargs):
         raise SerpApiError("SerpApi returned HTTP 429")
