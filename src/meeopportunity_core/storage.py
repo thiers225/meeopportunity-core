@@ -6,7 +6,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 from .deduplication import canonical_url_key
-from .models import Opportunity
+from .models import Opportunity, SourcePageType
 
 _CREATE_OPPORTUNITIES = """
 CREATE TABLE IF NOT EXISTS opportunities (
@@ -55,8 +55,14 @@ def save_opportunities(database: Path, opportunities: Iterable[Opportunity]) -> 
         connection.executemany(_UPSERT_OPPORTUNITY, rows)
 
 
-def load_opportunities(database: Path) -> list[Opportunity]:
-    """Read saved announcements from newest to oldest, without modifying the database."""
+def load_opportunities(
+    database: Path,
+    *,
+    title_query: str | None = None,
+    page_type: SourcePageType | None = None,
+) -> list[Opportunity]:
+    """Read saved announcements by collection date, with optional catalog filters."""
+    title_contains = title_query.strip().casefold() if title_query is not None else ""
     uri = database.resolve().as_uri() + "?mode=ro"
     with closing(sqlite3.connect(uri, uri=True)) as connection:
         rows = connection.execute(
@@ -64,8 +70,10 @@ def load_opportunities(database: Path) -> list[Opportunity]:
             SELECT title, source_url, deadline, source_provider, collected_at,
                    source_page_type
             FROM opportunities
+            WHERE ? IS NULL OR source_page_type = ?
             ORDER BY julianday(collected_at) DESC, url_key
-            """
+            """,
+            (page_type, page_type),
         )
         return [
             Opportunity(
@@ -78,4 +86,5 @@ def load_opportunities(database: Path) -> list[Opportunity]:
             )
             for title, source_url, deadline, source_provider, collected_at, source_page_type
             in rows
+            if title_contains in title.casefold()
         ]

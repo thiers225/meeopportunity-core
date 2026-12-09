@@ -41,6 +41,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--list-stored", metavar="FILE", type=Path, help="List stored results without SerpApi"
     )
+    parser.add_argument("--search", metavar="TEXT", help="Search stored titles")
+    parser.add_argument(
+        "--page-type",
+        choices=("job_offer", "funding", "news"),
+        help="Filter stored results by source page type",
+    )
     parser.add_argument(
         "--euraxess-text",
         nargs=2,
@@ -48,14 +54,20 @@ def main(argv: list[str] | None = None) -> int:
         help="Read a deadline from a local UTF-8 text file for a matching EURAXESS offer",
     )
     args = parser.parse_intermixed_args(argv)
+    if args.list_stored is None and (args.search is not None or args.page_type is not None):
+        parser.error("--search and --page-type require --list-stored")
     if args.list_stored is not None:
         collection_options = (
             args.query_file, args.max_queries, args.run_log, args.database, args.euraxess_text
         )
         if args.queries or any(option is not None for option in collection_options):
             parser.error("--list-stored cannot be combined with collection options")
+        if args.search is not None and not args.search.strip():
+            parser.error("--search must not be blank")
         try:
-            opportunities = load_opportunities(args.list_stored)
+            opportunities = load_opportunities(
+                args.list_stored, title_query=args.search, page_type=args.page_type
+            )
         except (OSError, sqlite3.Error, ValueError):
             print("Could not read opportunities from SQLite", file=sys.stderr)
             return 1

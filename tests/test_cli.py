@@ -296,3 +296,39 @@ def test_listing_missing_database_leaves_it_missing(capsys, tmp_path):
     output = capsys.readouterr()
     assert output.out == ""
     assert "Could not read opportunities from SQLite" in output.err
+
+
+def test_combines_local_title_search_and_page_type_filter(monkeypatch, capsys, tmp_path):
+    monkeypatch.delenv("SERPAPI_API_KEY", raising=False)
+    database = tmp_path / "opportunities.sqlite3"
+    save_opportunities(
+        database,
+        [
+            Opportunity(
+                "Doctorat en écologie",
+                "https://euraxess.ec.europa.eu/jobs/123456",
+                None,
+                source_page_type="job_offer",
+            ),
+            Opportunity(
+                "Actualités en écologie",
+                "https://euraxess.ec.europa.eu/worldwide/africa/news/ecology",
+                None,
+                source_page_type="news",
+            ),
+            Opportunity(
+                "Doctorat en chimie",
+                "https://euraxess.ec.europa.eu/jobs/654321",
+                None,
+                source_page_type="job_offer",
+            ),
+        ],
+    )
+
+    assert cli.main(
+        ["--list-stored", str(database), "--search", " ÉCOLOGIE ", "--page-type", "job_offer"]
+    ) == 0
+
+    output = capsys.readouterr()
+    assert [item["title"] for item in json.loads(output.out)] == ["Doctorat en écologie"]
+    assert output.err == ""
