@@ -166,3 +166,29 @@ def test_appends_collection_runs_to_a_local_log(monkeypatch, capsys, tmp_path):
     assert "test-key" not in text
     assert "funded PhD" not in text
     assert "failed search" not in text
+
+
+def test_rejects_a_batch_over_the_query_limit_before_collecting(monkeypatch, capsys):
+    def unexpected_collection(*args, **kwargs):
+        pytest.fail("An over-limit batch must not call SerpApi")
+
+    monkeypatch.setenv("SERPAPI_API_KEY", "test-key")
+    monkeypatch.setattr(cli, "collect_opportunity_batch", unexpected_collection)
+
+    with pytest.raises(SystemExit) as error:
+        cli.main(["ecology", "chemistry", "--max-queries", "1"])
+
+    assert error.value.code == 2
+    output = capsys.readouterr()
+    assert output.out == ""
+    assert "2 distinct queries exceed the limit of 1" in output.err
+
+
+def test_query_limit_counts_only_distinct_queries(monkeypatch, capsys):
+    monkeypatch.setenv("SERPAPI_API_KEY", "test-key")
+    monkeypatch.setattr(cli, "collect_opportunity_batch", lambda *args, **kwargs: [])
+
+    assert cli.main(["ecology", " ecology ", "--max-queries", "1"]) == 0
+    output = capsys.readouterr()
+    assert json.loads(output.out) == []
+    assert output.err == ""
