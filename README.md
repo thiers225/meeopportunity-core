@@ -2,7 +2,7 @@
 
 MeeOpportunity Core est un moteur Python de collecte et de traitement d’annonces d’opportunités à l’international. Le périmètre initial couvre les doctorats et les bourses doctorales.
 
-**État du projet** — Le Core peut collecter, normaliser et dédupliquer les annonces candidates d’une page de résultats SerpApi. La collecte se lance depuis Python. La commande du paquet reste une démonstration.
+**État du projet** — Le Core peut collecter, normaliser et dédupliquer les annonces candidates d’une page de résultats SerpApi. La collecte se lance depuis la ligne de commande ou depuis Python.
 
 ## Rôle du Core
 
@@ -13,7 +13,7 @@ Le pipeline prévu part de requêtes planifiées. Il découvre les annonces via 
 - Signaler les échéances inconnues et distinguer les annonces actives, expirées et retirées. Distinguer un financement non précisé d’une annonce non financée.
 - Journaliser les collectes, permettre leur relance sans créer de doublons et respecter les droits de collecte, de stockage et de redistribution propres à chaque source.
 
-## Exécuter le squelette
+## Collecter une page de résultats
 
 Avec Python 3.12 ou supérieur et `uv`, exécuter depuis la racine de ce dépôt. L’option `--python 3.12` sélectionne la version minimale déclarée dans `pyproject.toml`.
 
@@ -23,9 +23,15 @@ uv run --python 3.12 meeopportunity-core
 
 La commande affiche `Hello from meeopportunity-core!`.
 
-## Collecter une page de résultats
+Pour lancer une collecte, définis `SERPAPI_API_KEY` dans ton environnement, puis passe une requête.
 
-Fournis ta clé dans la variable d’environnement `SERPAPI_API_KEY`, puis appelle le pipeline depuis Python.
+```sh
+uv run --locked meeopportunity-core "funded PhD in environmental science"
+```
+
+La commande écrit les annonces candidates sur la sortie standard sous forme de tableau JSON. Une échéance inconnue apparaît comme `null`.
+
+### Depuis Python
 
 ```python
 import os
