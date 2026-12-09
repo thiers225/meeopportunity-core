@@ -17,8 +17,8 @@ def test_demo_runs_without_api_key(monkeypatch, capsys):
 
 
 def test_search_prints_json(monkeypatch, capsys):
-    def collect(query, *, api_key, client):
-        assert query == "funded PhD"
+    def collect(queries, *, api_key, client):
+        assert queries == ["funded PhD", "doctoral scholarships"]
         assert api_key == "test-key"
         return [
             Opportunity(
@@ -33,10 +33,10 @@ def test_search_prints_json(monkeypatch, capsys):
         ]
 
     monkeypatch.setenv("SERPAPI_API_KEY", "test-key")
-    monkeypatch.setattr(cli, "collect_opportunities", collect)
+    monkeypatch.setattr(cli, "collect_opportunity_batch", collect)
     monkeypatch.setattr(cli, "date", SimpleNamespace(today=lambda: date(2027, 3, 31)))
 
-    assert cli.main(["funded PhD"]) == 0
+    assert cli.main(["funded PhD", "doctoral scholarships"]) == 0
     output = capsys.readouterr()
     assert json.loads(output.out) == [
         {
@@ -72,7 +72,7 @@ def test_exclude_expired_keeps_today_and_unknown_deadlines(monkeypatch, capsys):
         ]
 
     monkeypatch.setenv("SERPAPI_API_KEY", "test-key")
-    monkeypatch.setattr(cli, "collect_opportunities", collect)
+    monkeypatch.setattr(cli, "collect_opportunity_batch", collect)
     monkeypatch.setattr(cli, "date", SimpleNamespace(today=lambda: today))
 
     assert cli.main(["funded PhD"]) == 0
@@ -113,7 +113,7 @@ def test_enriches_only_the_matching_euraxess_offer(monkeypatch, capsys, tmp_path
         ]
 
     monkeypatch.setenv("SERPAPI_API_KEY", "test-key")
-    monkeypatch.setattr(cli, "collect_opportunities", collect)
+    monkeypatch.setattr(cli, "collect_opportunity_batch", collect)
 
     assert cli.main(["funded PhD", "--euraxess-text", source_url, str(page)]) == 0
     output = capsys.readouterr()
@@ -129,7 +129,7 @@ def test_search_reports_provider_failure_on_stderr(monkeypatch, capsys):
         raise SerpApiError("SerpApi returned HTTP 429")
 
     monkeypatch.setenv("SERPAPI_API_KEY", "test-key")
-    monkeypatch.setattr(cli, "collect_opportunities", fail)
+    monkeypatch.setattr(cli, "collect_opportunity_batch", fail)
 
     assert cli.main(["funded PhD"]) == 1
     output = capsys.readouterr()

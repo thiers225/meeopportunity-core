@@ -8,7 +8,7 @@ from pathlib import Path
 import httpx
 
 from .classification import classify_source_page
-from .ingestion import collect_opportunities
+from .ingestion import collect_opportunity_batch
 from .sources.euraxess import enrich_job_offer_deadline
 from .sources.serpapi import SerpApiError
 
@@ -16,9 +16,9 @@ from .sources.serpapi import SerpApiError
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="meeopportunity-core",
-        description="Collect one page of candidate opportunities via SerpApi.",
+        description="Collect one page of candidate opportunities per SerpApi query.",
     )
-    parser.add_argument("query", nargs="?", help="Search query")
+    parser.add_argument("queries", nargs="*", metavar="QUERY", help="Search queries")
     parser.add_argument(
         "--exclude-expired", action="store_true", help="Exclude past deadlines"
     )
@@ -28,8 +28,8 @@ def main(argv: list[str] | None = None) -> int:
         metavar=("URL", "FILE"),
         help="Read a deadline from a local UTF-8 text file for a matching EURAXESS offer",
     )
-    args = parser.parse_args(argv)
-    if args.query is None:
+    args = parser.parse_intermixed_args(argv)
+    if not args.queries:
         if args.euraxess_text is not None:
             parser.error("--euraxess-text requires a search query")
         if args.exclude_expired:
@@ -37,9 +37,8 @@ def main(argv: list[str] | None = None) -> int:
         print("Hello from meeopportunity-core!")
         return 0
 
-    query = args.query.strip()
-    if not query:
-        parser.error("the search query must not be blank")
+    if any(not query.strip() for query in args.queries):
+        parser.error("search queries must not be blank")
 
     api_key = os.environ.get("SERPAPI_API_KEY", "").strip()
     if not api_key:
@@ -56,7 +55,9 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         with httpx.Client(timeout=15.0) as client:
-            opportunities = collect_opportunities(query, api_key=api_key, client=client)
+            opportunities = collect_opportunity_batch(
+                args.queries, api_key=api_key, client=client
+            )
     except SerpApiError as error:
         print(error, file=sys.stderr)
         return 1
