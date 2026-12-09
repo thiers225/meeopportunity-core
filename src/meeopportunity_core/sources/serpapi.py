@@ -1,3 +1,5 @@
+from datetime import UTC, datetime
+
 import httpx
 
 from ..models import Opportunity
@@ -51,13 +53,19 @@ def search_opportunities(
     if not isinstance(results, list):
         raise SerpApiError("SerpApi returned invalid organic results")
 
+    collected_at = datetime.now(UTC)
     opportunities = []
     for result in results:
         match result:
             case {"title": str(title), "link": str(link)}:
                 if title.strip() and _is_web_url(link):
                     opportunities.append(
-                        normalize_opportunity(title=title, source_url=link)
+                        normalize_opportunity(
+                            title=title,
+                            source_url=link,
+                            source_provider="serpapi",
+                            collected_at=collected_at,
+                        )
                     )
     return opportunities
 

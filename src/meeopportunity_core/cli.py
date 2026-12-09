@@ -42,6 +42,10 @@ def main(argv: list[str] | None = None) -> int:
             "deadline": (
                 opportunity.deadline.isoformat() if opportunity.deadline else None
             ),
+            "source_provider": opportunity.source_provider,
+            "collected_at": (
+                opportunity.collected_at.isoformat() if opportunity.collected_at else None
+            ),
         }
         for opportunity in opportunities
     ]

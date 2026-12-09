@@ -1,3 +1,5 @@
+from datetime import UTC, datetime
+
 import httpx
 import pytest
 
@@ -26,10 +28,21 @@ def test_returns_normalized_organic_results():
             },
         )
 
+    before = datetime.now(UTC)
     with httpx.Client(transport=httpx.MockTransport(respond)) as client:
         results = search_opportunities("funded PhD", api_key="test-key", client=client)
 
-    assert results == [Opportunity("Funded PhD", "https://university.example/phd", None)]
+    (result,) = results
+    assert result.collected_at is not None
+    assert result.collected_at.utcoffset() == UTC.utcoffset(None)
+    assert before <= result.collected_at <= datetime.now(UTC)
+    assert result == Opportunity(
+        "Funded PhD",
+        "https://university.example/phd",
+        None,
+        source_provider="serpapi",
+        collected_at=result.collected_at,
+    )
 
 
 def test_returns_empty_list_when_google_finds_no_results():
