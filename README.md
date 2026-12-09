@@ -33,6 +33,8 @@ La commande écrit les annonces candidates sur la sortie standard sous forme de 
 
 Chaque résultat SerpApi inclut `source_provider` (`serpapi`) et `collected_at` (horodatage UTC au format ISO 8601). Les résultats d’une même réponse partagent cet horodatage.
 
+Le champ `source_page_type` est déduit de l’URL pour les formats EURAXESS reconnus. Il vaut `job_offer` pour une fiche d’offre, `funding` pour une fiche de financement, `news` pour un article et `null` quand le format est inconnu. La classification conserve aussi les résultats de type inconnu et préserve les URL d’origine.
+
 ### Depuis Python
 
 ```python

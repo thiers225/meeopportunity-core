@@ -13,11 +13,11 @@ def test_collects_normalized_opportunities_without_duplicates():
                 "organic_results": [
                     {
                         "title": "  Funded PhD in Ecology  ",
-                        "link": "https://university.example/phd?id=1#requirements",
+                        "link": "https://euraxess.ec.europa.eu/jobs/123456#requirements",
                     },
                     {
                         "title": "PhD in Ecology",
-                        "link": "https://university.example/phd?id=1",
+                        "link": "https://euraxess.ec.europa.eu/jobs/123456",
                     },
                     {
                         "title": "PhD in Chemistry",
@@ -38,10 +38,11 @@ def test_collects_normalized_opportunities_without_duplicates():
     assert opportunities == [
         Opportunity(
             "Funded PhD in Ecology",
-            "https://university.example/phd?id=1#requirements",
+            "https://euraxess.ec.europa.eu/jobs/123456#requirements",
             None,
             source_provider="serpapi",
             collected_at=first.collected_at,
+            source_page_type="job_offer",
         ),
         Opportunity(
             "PhD in Chemistry",

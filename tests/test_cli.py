@@ -22,10 +22,11 @@ def test_search_prints_json(monkeypatch, capsys):
         return [
             Opportunity(
                 "PhD en écologie",
-                "https://university.example/phd/1",
+                "https://euraxess.ec.europa.eu/jobs/123456",
                 None,
                 source_provider="serpapi",
                 collected_at=datetime(2026, 12, 9, 5, 0, tzinfo=UTC),
+                source_page_type="job_offer",
             ),
             Opportunity("PhD in Chemistry", "https://university.example/phd/2", date(2027, 3, 31)),
         ]
@@ -38,9 +39,10 @@ def test_search_prints_json(monkeypatch, capsys):
     assert json.loads(output.out) == [
         {
             "title": "PhD en écologie",
-            "source_url": "https://university.example/phd/1",
+            "source_url": "https://euraxess.ec.europa.eu/jobs/123456",
             "deadline": None,
             "source_provider": "serpapi",
+            "source_page_type": "job_offer",
             "collected_at": "2026-12-09T05:00:00+00:00",
         },
         {
@@ -48,6 +50,7 @@ def test_search_prints_json(monkeypatch, capsys):
             "source_url": "https://university.example/phd/2",
             "deadline": "2027-03-31",
             "source_provider": None,
+            "source_page_type": None,
             "collected_at": None,
         },
     ]
