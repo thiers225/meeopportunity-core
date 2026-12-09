@@ -2,7 +2,7 @@
 
 MeeOpportunity Core est un moteur Python de collecte et de traitement d’annonces d’opportunités à l’international. Le périmètre initial couvre les doctorats et les bourses doctorales.
 
-**État du projet** — Le dépôt contient le squelette d’un paquet Python et une commande de démonstration. Les connecteurs et le pipeline de collecte sont à développer.
+**État du projet** — Le dépôt contient un premier connecteur SerpApi, une normalisation minimale, la déduplication par URL et une commande de démonstration. Le pipeline de collecte reste à intégrer.
 
 ## Rôle du Core
 
