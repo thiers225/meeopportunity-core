@@ -247,6 +247,21 @@ def test_database_keeps_results_filtered_from_json(monkeypatch, capsys, tmp_path
         ]
 
 
+def test_run_log_marks_sqlite_write_failure(monkeypatch, capsys, tmp_path):
+    monkeypatch.setenv("SERPAPI_API_KEY", "test-key")
+    monkeypatch.setattr(cli, "collect_opportunity_batch", lambda *args, **kwargs: [])
+    database = tmp_path / "missing-directory" / "opportunities.sqlite3"
+    journal = tmp_path / "runs.jsonl"
+
+    assert cli.main(["phd", "--database", str(database), "--run-log", str(journal)]) == 1
+    output = capsys.readouterr()
+    assert output.out == ""
+    assert "Could not save the collection to SQLite" in output.err
+    record = json.loads(journal.read_text(encoding="utf-8"))
+    assert record["status"] == "failed"
+    assert record["opportunity_count"] is None
+
+
 def test_lists_stored_opportunities_offline(monkeypatch, capsys, tmp_path):
     def unexpected_collection(*args, **kwargs):
         pytest.fail("Listing stored opportunities must not call SerpApi")
