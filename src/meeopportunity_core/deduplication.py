@@ -6,7 +6,8 @@ from .models import Opportunity
 _DEFAULT_PORTS = {"http": 80, "https": 443}
 
 
-def _canonical_url_key(url: str) -> str | tuple[str, str, int | None, str, str]:
+def canonical_url_key(url: str) -> str | tuple[str, str, int | None, str, str]:
+    """Return a stable identity for a source URL without changing the URL itself."""
     try:
         parts = urlsplit(url)
         port = parts.port
@@ -28,7 +29,7 @@ def deduplicate_opportunities(opportunities: Iterable[Opportunity]) -> list[Oppo
     seen_urls = set()
     unique_opportunities = []
     for opportunity in opportunities:
-        key = _canonical_url_key(opportunity.source_url)
+        key = canonical_url_key(opportunity.source_url)
         if key in seen_urls:
             continue
         seen_urls.add(key)
