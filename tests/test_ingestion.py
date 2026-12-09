@@ -1,0 +1,42 @@
+import httpx
+
+from meeopportunity_core.ingestion import collect_opportunities
+from meeopportunity_core.models import Opportunity
+
+
+def test_collects_normalized_opportunities_without_duplicates():
+    def respond(request):
+        assert request.url.params["q"] == "funded PhD"
+        return httpx.Response(
+            200,
+            json={
+                "organic_results": [
+                    {
+                        "title": "  Funded PhD in Ecology  ",
+                        "link": "https://university.example/phd?id=1#requirements",
+                    },
+                    {
+                        "title": "PhD in Ecology",
+                        "link": "https://university.example/phd?id=1",
+                    },
+                    {
+                        "title": "PhD in Chemistry",
+                        "link": "https://university.example/phd?id=2",
+                    },
+                ],
+            },
+        )
+
+    with httpx.Client(transport=httpx.MockTransport(respond)) as client:
+        opportunities = collect_opportunities(
+            "funded PhD", api_key="test-key", client=client
+        )
+
+    assert opportunities == [
+        Opportunity(
+            "Funded PhD in Ecology",
+            "https://university.example/phd?id=1#requirements",
+            None,
+        ),
+        Opportunity("PhD in Chemistry", "https://university.example/phd?id=2", None),
+    ]

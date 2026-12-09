@@ -2,7 +2,7 @@
 
 MeeOpportunity Core est un moteur Python de collecte et de traitement d’annonces d’opportunités à l’international. Le périmètre initial couvre les doctorats et les bourses doctorales.
 
-**État du projet** — Le dépôt contient un premier connecteur SerpApi, une normalisation minimale, la déduplication par URL et une commande de démonstration. Le pipeline de collecte reste à intégrer.
+**État du projet** — Le Core peut collecter, normaliser et dédupliquer les annonces candidates d’une page de résultats SerpApi. La collecte se lance depuis Python. La commande du paquet reste une démonstration.
 
 ## Rôle du Core
 
@@ -22,6 +22,27 @@ uv run --python 3.12 meeopportunity-core
 ```
 
 La commande affiche `Hello from meeopportunity-core!`.
+
+## Collecter une page de résultats
+
+Fournis ta clé dans la variable d’environnement `SERPAPI_API_KEY`, puis appelle le pipeline depuis Python.
+
+```python
+import os
+
+import httpx
+
+from meeopportunity_core.ingestion import collect_opportunities
+
+with httpx.Client(timeout=15.0) as client:
+    opportunities = collect_opportunities(
+        "funded PhD in environmental science",
+        api_key=os.environ["SERPAPI_API_KEY"],
+        client=client,
+    )
+```
+
+Le résultat contient des annonces candidates dédupliquées dans l’ordre de découverte. Pour chaque doublon, le Core conserve la première annonce et son URL source d’origine.
 
 ## Licence
 
