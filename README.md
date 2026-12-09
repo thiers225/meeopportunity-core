@@ -98,6 +98,27 @@ Le résultat contient des annonces candidates dédupliquées dans l’ordre de d
 
 Pour enrichir une fiche EURAXESS dont tu disposes déjà du texte, utilise `enrich_job_offer_deadline(opportunity, page_text)` depuis `meeopportunity_core.sources.euraxess`. La fonction lit la date locale dans le champ `Application Deadline`. Les échéances absentes ou ambiguës restent inconnues.
 
+## Valider une collecte réelle
+
+Avec `SERPAPI_API_KEY` défini, lance deux fois la même requête dans une base de validation neuve. Cet essai envoie deux requêtes à SerpApi et peut consommer jusqu’à deux crédits.
+
+```powershell
+$validation = Join-Path ([IO.Path]::GetTempPath()) ("meeopportunity-" + [guid]::NewGuid())
+New-Item -ItemType Directory -Path $validation | Out-Null
+$database = Join-Path $validation "opportunites.sqlite3"
+$journal = Join-Path $validation "collectes.jsonl"
+$query = "funded PhD environmental science site:euraxess.ec.europa.eu"
+
+1..2 | ForEach-Object {
+    uv run --locked meeopportunity-core $query --max-queries 1 --database $database --run-log $journal
+    if ($LASTEXITCODE -ne 0) { throw "La collecte $_ a échoué." }
+}
+Get-Content $journal
+uv run --locked meeopportunity-core --list-stored $database
+```
+
+Le journal doit contenir deux entrées `success`. Compare les URL des deux réponses avec le catalogue stocké. Un lien déjà vu doit apparaître une seule fois, et une nouvelle annonce peut augmenter le total. Le test automatisé `tests/test_core_workflow.py` reproduit ce parcours avec des réponses simulées et vérifie l’intégrité et la lisibilité de la base restaurée.
+
 ## Licence
 
 Le Core est distribué sous [licence Apache 2.0](LICENSE). Les droits sur les données collectées dépendent de chaque source.
