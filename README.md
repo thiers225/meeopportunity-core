@@ -35,6 +35,14 @@ Chaque résultat SerpApi inclut `source_provider` (`serpapi`) et `collected_at` 
 
 Le champ `source_page_type` est déduit de l’URL pour les formats EURAXESS reconnus. Il vaut `job_offer` pour une fiche d’offre, `funding` pour une fiche de financement, `news` pour un article et `null` quand le format est inconnu. La classification conserve aussi les résultats de type inconnu et préserve les URL d’origine.
 
+Pour renseigner l’échéance d’une fiche EURAXESS à partir de son texte, enregistre ce texte dans un fichier UTF-8 contenant le champ `Application Deadline`. Relance la requête avec l’URL exacte du résultat et le chemin du fichier.
+
+```powershell
+uv run --locked meeopportunity-core "<requête>" --euraxess-text "<URL exacte de la fiche>" "offre.txt"
+```
+
+La CLI utilise le fichier local pour la fiche correspondante et conserve les autres résultats. Si l’URL ne figure pas dans la réponse SerpApi, un message s’affiche sur la sortie d’erreur.
+
 ### Depuis Python
 
 ```python
@@ -54,7 +62,7 @@ with httpx.Client(timeout=15.0) as client:
 
 Le résultat contient des annonces candidates dédupliquées dans l’ordre de découverte. Pour chaque doublon, le Core conserve la première annonce et son URL source d’origine.
 
-Pour enrichir une fiche EURAXESS dont tu disposes déjà du texte, utilise `enrich_job_offer_deadline(opportunity, page_text)` depuis `meeopportunity_core.sources.euraxess`. La fonction lit la date locale dans le champ `Application Deadline`. Les échéances absentes ou ambiguës restent inconnues. La commande de collecte se limite aux résultats SerpApi et la fonction d’enrichissement travaille sur le texte fourni.
+Pour enrichir une fiche EURAXESS dont tu disposes déjà du texte, utilise `enrich_job_offer_deadline(opportunity, page_text)` depuis `meeopportunity_core.sources.euraxess`. La fonction lit la date locale dans le champ `Application Deadline`. Les échéances absentes ou ambiguës restent inconnues.
 
 ## Licence
 
