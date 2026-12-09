@@ -130,7 +130,7 @@ def main(argv: list[str] | None = None) -> int:
     except OSError:
         parser.error("could not open the collection run log")
 
-    opportunities = None
+    opportunity_count = None
     started_at = datetime.now(UTC)
     try:
         with journal as log:
@@ -139,42 +139,43 @@ def main(argv: list[str] | None = None) -> int:
                     opportunities = collect_opportunity_batch(
                         queries, api_key=api_key, client=client
                     )
+                if args.euraxess_text is not None:
+                    _enrich_matching_offer(opportunities, source_url, page_text)
+                if args.database is not None:
+                    save_opportunities(args.database, opportunities)
+                opportunity_count = len(opportunities)
             finally:
                 if log is not None:
                     record = {
                         "started_at": started_at.isoformat(),
                         "finished_at": datetime.now(UTC).isoformat(),
-                        "status": "failed" if opportunities is None else "success",
+                        "status": "failed" if opportunity_count is None else "success",
                         "query_count": query_count,
-                        "opportunity_count": (
-                            len(opportunities) if opportunities is not None else None
-                        ),
+                        "opportunity_count": opportunity_count,
                     }
                     log.write(json.dumps(record) + "\n")
     except SerpApiError as error:
         print(error, file=sys.stderr)
         return 1
+    except sqlite3.Error:
+        print("Could not save the collection to SQLite", file=sys.stderr)
+        return 1
     except OSError:
         print("Could not write the collection run log", file=sys.stderr)
         return 1
 
-    if args.euraxess_text is not None:
-        for index, opportunity in enumerate(opportunities):
-            if opportunity.source_url == source_url:
-                opportunities[index] = enrich_job_offer_deadline(opportunity, page_text)
-                break
-        else:
-            print("EURAXESS offer URL not found in the search results", file=sys.stderr)
-
-    if args.database is not None:
-        try:
-            save_opportunities(args.database, opportunities)
-        except sqlite3.Error:
-            print("Could not save the collection to SQLite", file=sys.stderr)
-            return 1
-
     _print_opportunities(opportunities, exclude_expired=args.exclude_expired)
     return 0
+
+
+def _enrich_matching_offer(
+    opportunities: list[Opportunity], source_url: str, page_text: str
+) -> None:
+    for index, opportunity in enumerate(opportunities):
+        if opportunity.source_url == source_url:
+            opportunities[index] = enrich_job_offer_deadline(opportunity, page_text)
+            return
+    print("EURAXESS offer URL not found in the search results", file=sys.stderr)
 
 
 def _print_opportunities(

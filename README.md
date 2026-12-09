@@ -47,7 +47,7 @@ uv run --locked meeopportunity-core --query-file requetes.txt --max-queries 10 -
 
 Ajoute `--max-queries N` pour limiter le nombre de requêtes distinctes d’une collecte. Si le lot dépasse ce plafond, la CLI le refuse avant tout appel à SerpApi. Le plafond s’applique à cette exécution.
 
-Ajoute `--run-log collectes.jsonl` pour enregistrer un résumé de chaque collecte. Le journal local ajoute une ligne JSON par exécution avec les horodatages UTC, le statut, le nombre de requêtes distinctes demandées et le nombre d’annonces dédupliquées avant filtrage (`null` si le lot échoue). Il ne contient ni la clé API ni le texte des requêtes.
+Ajoute `--run-log collectes.jsonl` pour enregistrer un résumé de chaque collecte. Le journal local ajoute une ligne JSON par exécution avec les horodatages UTC, le statut, le nombre de requêtes distinctes demandées et le nombre d’annonces dédupliquées avant filtrage. Un échec SerpApi ou SQLite produit le statut `failed` et un nombre d’annonces à `null`. Le journal ne contient ni la clé API ni le texte des requêtes.
 
 Ajoute `--database opportunites.sqlite3` pour enregistrer le lot dans une base SQLite locale avant le filtrage de la sortie JSON. Le Core utilise la même clé d’URL canonique entre les collectes, conserve la première URL d’origine et préserve une échéance connue lorsqu’une nouvelle collecte ne la renseigne pas.
 
