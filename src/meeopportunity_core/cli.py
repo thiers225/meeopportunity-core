@@ -1,6 +1,7 @@
 import argparse
 import json
 import os
+import sqlite3
 import sys
 from contextlib import nullcontext
 from datetime import UTC, date, datetime
@@ -12,6 +13,7 @@ from .classification import classify_source_page
 from .ingestion import collect_opportunity_batch
 from .sources.euraxess import enrich_job_offer_deadline
 from .sources.serpapi import SerpApiError
+from .storage import save_opportunities
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -31,6 +33,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--run-log", metavar="FILE", type=Path, help="Append collection summaries as JSONL"
+    )
+    parser.add_argument(
+        "--database", metavar="FILE", type=Path, help="Store collected results in SQLite"
     )
     parser.add_argument(
         "--euraxess-text",
@@ -59,6 +64,8 @@ def main(argv: list[str] | None = None) -> int:
             parser.error("--exclude-expired requires a search query")
         if args.run_log is not None:
             parser.error("--run-log requires a search query")
+        if args.database is not None:
+            parser.error("--database requires a search query")
         print("Hello from meeopportunity-core!")
         return 0
 
@@ -128,6 +135,13 @@ def main(argv: list[str] | None = None) -> int:
                 break
         else:
             print("EURAXESS offer URL not found in the search results", file=sys.stderr)
+
+    if args.database is not None:
+        try:
+            save_opportunities(args.database, opportunities)
+        except sqlite3.Error:
+            print("Could not save the collection to SQLite", file=sys.stderr)
+            return 1
 
     today = date.today()
     results = []

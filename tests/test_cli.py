@@ -1,4 +1,6 @@
 import json
+import sqlite3
+from contextlib import closing
 from datetime import UTC, date, datetime
 from types import SimpleNamespace
 
@@ -225,3 +227,20 @@ def test_query_limit_includes_file_and_positional_queries(monkeypatch, capsys, t
 
     assert error.value.code == 2
     assert "2 distinct queries exceed the limit of 1" in capsys.readouterr().err
+
+
+def test_database_keeps_results_filtered_from_json(monkeypatch, capsys, tmp_path):
+    expired = Opportunity(
+        "Expired PhD", "https://university.example/phd", date(2027, 3, 30)
+    )
+    monkeypatch.setenv("SERPAPI_API_KEY", "test-key")
+    monkeypatch.setattr(cli, "collect_opportunity_batch", lambda *args, **kwargs: [expired])
+    monkeypatch.setattr(cli, "date", SimpleNamespace(today=lambda: date(2027, 3, 31)))
+    database = tmp_path / "opportunities.sqlite3"
+
+    assert cli.main(["phd", "--database", str(database), "--exclude-expired"]) == 0
+    assert json.loads(capsys.readouterr().out) == []
+    with closing(sqlite3.connect(database)) as connection:
+        assert connection.execute("SELECT title FROM opportunities").fetchall() == [
+            (expired.title,)
+        ]
