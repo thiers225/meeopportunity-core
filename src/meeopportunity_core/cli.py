@@ -11,9 +11,10 @@ import httpx
 
 from .classification import classify_source_page
 from .ingestion import collect_opportunity_batch
+from .models import Opportunity
 from .sources.euraxess import enrich_job_offer_deadline
 from .sources.serpapi import SerpApiError
-from .storage import save_opportunities
+from .storage import load_opportunities, save_opportunities
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -38,12 +39,29 @@ def main(argv: list[str] | None = None) -> int:
         "--database", metavar="FILE", type=Path, help="Store collected results in SQLite"
     )
     parser.add_argument(
+        "--list-stored", metavar="FILE", type=Path, help="List stored results without SerpApi"
+    )
+    parser.add_argument(
         "--euraxess-text",
         nargs=2,
         metavar=("URL", "FILE"),
         help="Read a deadline from a local UTF-8 text file for a matching EURAXESS offer",
     )
     args = parser.parse_intermixed_args(argv)
+    if args.list_stored is not None:
+        collection_options = (
+            args.query_file, args.max_queries, args.run_log, args.database, args.euraxess_text
+        )
+        if args.queries or any(option is not None for option in collection_options):
+            parser.error("--list-stored cannot be combined with collection options")
+        try:
+            opportunities = load_opportunities(args.list_stored)
+        except (OSError, sqlite3.Error, ValueError):
+            print("Could not read opportunities from SQLite", file=sys.stderr)
+            return 1
+        _print_opportunities(opportunities, exclude_expired=args.exclude_expired)
+        return 0
+
     queries = args.queries
     if args.query_file is not None:
         try:
@@ -143,11 +161,18 @@ def main(argv: list[str] | None = None) -> int:
             print("Could not save the collection to SQLite", file=sys.stderr)
             return 1
 
+    _print_opportunities(opportunities, exclude_expired=args.exclude_expired)
+    return 0
+
+
+def _print_opportunities(
+    opportunities: list[Opportunity], *, exclude_expired: bool
+) -> None:
     today = date.today()
     results = []
     for opportunity in opportunities:
         deadline_status = opportunity.deadline_status(today)
-        if args.exclude_expired and deadline_status == "expired":
+        if exclude_expired and deadline_status == "expired":
             continue
         results.append(
             {
@@ -166,4 +191,3 @@ def main(argv: list[str] | None = None) -> int:
             }
         )
     print(json.dumps(results, indent=2))
-    return 0

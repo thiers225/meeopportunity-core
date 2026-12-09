@@ -9,6 +9,7 @@ import pytest
 from meeopportunity_core import cli
 from meeopportunity_core.models import Opportunity
 from meeopportunity_core.sources.serpapi import SerpApiError
+from meeopportunity_core.storage import save_opportunities
 
 
 def test_demo_runs_without_api_key(monkeypatch, capsys):
@@ -244,3 +245,54 @@ def test_database_keeps_results_filtered_from_json(monkeypatch, capsys, tmp_path
         assert connection.execute("SELECT title FROM opportunities").fetchall() == [
             (expired.title,)
         ]
+
+
+def test_lists_stored_opportunities_offline(monkeypatch, capsys, tmp_path):
+    def unexpected_collection(*args, **kwargs):
+        pytest.fail("Listing stored opportunities must not call SerpApi")
+
+    monkeypatch.delenv("SERPAPI_API_KEY", raising=False)
+    monkeypatch.setattr(cli, "collect_opportunity_batch", unexpected_collection)
+    monkeypatch.setattr(cli, "date", SimpleNamespace(today=lambda: date(2027, 3, 31)))
+    database = tmp_path / "données #1.sqlite3"
+    source_url = "https://euraxess.ec.europa.eu/jobs/123456"
+    save_opportunities(
+        database,
+        [
+            Opportunity(
+                "PhD in Ecology",
+                source_url,
+                date(2027, 4, 1),
+                source_provider="serpapi",
+                collected_at=datetime(2027, 3, 1, tzinfo=UTC),
+                source_page_type="job_offer",
+            ),
+            Opportunity("Expired", "https://university.example/expired", date(2027, 3, 30)),
+        ],
+    )
+
+    assert cli.main(["--list-stored", str(database), "--exclude-expired"]) == 0
+    output = capsys.readouterr()
+    assert json.loads(output.out) == [
+        {
+            "title": "PhD in Ecology",
+            "source_url": source_url,
+            "deadline": "2027-04-01",
+            "deadline_status": "not_passed",
+            "source_provider": "serpapi",
+            "source_page_type": "job_offer",
+            "collected_at": "2027-03-01T00:00:00+00:00",
+        }
+    ]
+    assert output.err == ""
+
+
+def test_listing_missing_database_leaves_it_missing(capsys, tmp_path):
+    database = tmp_path / "missing.sqlite3"
+
+    assert cli.main(["--list-stored", str(database)]) == 1
+
+    assert not database.exists()
+    output = capsys.readouterr()
+    assert output.out == ""
+    assert "Could not read opportunities from SQLite" in output.err

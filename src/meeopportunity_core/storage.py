@@ -2,6 +2,7 @@ import json
 import sqlite3
 from collections.abc import Iterable
 from contextlib import closing
+from datetime import date, datetime
 from pathlib import Path
 
 from .deduplication import canonical_url_key
@@ -52,3 +53,29 @@ def save_opportunities(database: Path, opportunities: Iterable[Opportunity]) -> 
     with closing(sqlite3.connect(database, autocommit=False)) as connection, connection:
         connection.execute(_CREATE_OPPORTUNITIES)
         connection.executemany(_UPSERT_OPPORTUNITY, rows)
+
+
+def load_opportunities(database: Path) -> list[Opportunity]:
+    """Read saved announcements from newest to oldest, without modifying the database."""
+    uri = database.resolve().as_uri() + "?mode=ro"
+    with closing(sqlite3.connect(uri, uri=True)) as connection:
+        rows = connection.execute(
+            """
+            SELECT title, source_url, deadline, source_provider, collected_at,
+                   source_page_type
+            FROM opportunities
+            ORDER BY julianday(collected_at) DESC, url_key
+            """
+        )
+        return [
+            Opportunity(
+                title=title,
+                source_url=source_url,
+                deadline=date.fromisoformat(deadline) if deadline else None,
+                source_provider=source_provider,
+                collected_at=datetime.fromisoformat(collected_at) if collected_at else None,
+                source_page_type=source_page_type,
+            )
+            for title, source_url, deadline, source_provider, collected_at, source_page_type
+            in rows
+        ]
