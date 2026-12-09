@@ -39,6 +39,8 @@ uv run --locked meeopportunity-core "funded PhD in ecology" "doctoral scholarshi
 
 Le Core demande une page à SerpApi par requête distincte et déduplique les résultats sur l’ensemble du lot. Une erreur SerpApi interrompt le lot avant l’écriture du JSON.
 
+Ajoute `--run-log collectes.jsonl` pour enregistrer un résumé de chaque collecte. Le journal local ajoute une ligne JSON par exécution avec les horodatages UTC, le statut, le nombre de requêtes distinctes demandées et le nombre d’annonces dédupliquées avant filtrage (`null` si le lot échoue). Il ne contient ni la clé API ni le texte des requêtes.
+
 Le champ `deadline_status` vaut `expired` si la date précède celle du jour, `not_passed` si elle tombe aujourd’hui ou plus tard, et `unknown` si elle est absente. La CLI compare les dates à la date locale de la machine avec une précision au jour. Ajoute `--exclude-expired` pour écarter uniquement les échéances dépassées. La disponibilité de l’offre reste à vérifier sur la fiche source.
 
 Chaque résultat SerpApi inclut `source_provider` (`serpapi`) et `collected_at` (horodatage UTC au format ISO 8601). Les résultats d’une même réponse partagent cet horodatage.

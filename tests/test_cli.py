@@ -135,3 +135,34 @@ def test_search_reports_provider_failure_on_stderr(monkeypatch, capsys):
     output = capsys.readouterr()
     assert output.out == ""
     assert "HTTP 429" in output.err
+
+
+def test_appends_collection_runs_to_a_local_log(monkeypatch, capsys, tmp_path):
+    def collect(queries, *, api_key, client):
+        if queries == ["failed search"]:
+            raise SerpApiError("SerpApi returned HTTP 429")
+        return [Opportunity("PhD in Ecology", "https://university.example/phd", None)]
+
+    monkeypatch.setenv("SERPAPI_API_KEY", "test-key")
+    monkeypatch.setattr(cli, "collect_opportunity_batch", collect)
+    log = tmp_path / "runs.jsonl"
+    options = ["--run-log", str(log)]
+
+    assert cli.main(["funded PhD", "funded PhD", *options]) == 0
+    assert len(json.loads(capsys.readouterr().out)) == 1
+    assert cli.main(["failed search", *options]) == 1
+    assert capsys.readouterr().out == ""
+
+    text = log.read_text(encoding="utf-8")
+    success, failure = [json.loads(line) for line in text.splitlines()]
+    assert success["status"] == "success"
+    assert success["query_count"] == 1
+    assert success["opportunity_count"] == 1
+    assert failure["status"] == "failed"
+    assert failure["opportunity_count"] is None
+    for run in (success, failure):
+        assert datetime.fromisoformat(run["started_at"]).utcoffset() == UTC.utcoffset(None)
+        assert run["started_at"] <= run["finished_at"]
+    assert "test-key" not in text
+    assert "funded PhD" not in text
+    assert "failed search" not in text

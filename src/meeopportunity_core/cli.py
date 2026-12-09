@@ -2,7 +2,8 @@ import argparse
 import json
 import os
 import sys
-from datetime import date
+from contextlib import nullcontext
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import httpx
@@ -23,6 +24,9 @@ def main(argv: list[str] | None = None) -> int:
         "--exclude-expired", action="store_true", help="Exclude past deadlines"
     )
     parser.add_argument(
+        "--run-log", metavar="FILE", type=Path, help="Append collection summaries as JSONL"
+    )
+    parser.add_argument(
         "--euraxess-text",
         nargs=2,
         metavar=("URL", "FILE"),
@@ -34,6 +38,8 @@ def main(argv: list[str] | None = None) -> int:
             parser.error("--euraxess-text requires a search query")
         if args.exclude_expired:
             parser.error("--exclude-expired requires a search query")
+        if args.run_log is not None:
+            parser.error("--run-log requires a search query")
         print("Hello from meeopportunity-core!")
         return 0
 
@@ -54,12 +60,39 @@ def main(argv: list[str] | None = None) -> int:
             parser.error("could not read the EURAXESS text file as UTF-8")
 
     try:
-        with httpx.Client(timeout=15.0) as client:
-            opportunities = collect_opportunity_batch(
-                args.queries, api_key=api_key, client=client
-            )
+        journal = (
+            args.run_log.open("a", encoding="utf-8", newline="\n")
+            if args.run_log is not None else nullcontext()
+        )
+    except OSError:
+        parser.error("could not open the collection run log")
+
+    opportunities = None
+    started_at = datetime.now(UTC)
+    try:
+        with journal as log:
+            try:
+                with httpx.Client(timeout=15.0) as client:
+                    opportunities = collect_opportunity_batch(
+                        args.queries, api_key=api_key, client=client
+                    )
+            finally:
+                if log is not None:
+                    record = {
+                        "started_at": started_at.isoformat(),
+                        "finished_at": datetime.now(UTC).isoformat(),
+                        "status": "failed" if opportunities is None else "success",
+                        "query_count": len({query.strip() for query in args.queries}),
+                        "opportunity_count": (
+                            len(opportunities) if opportunities is not None else None
+                        ),
+                    }
+                    log.write(json.dumps(record) + "\n")
     except SerpApiError as error:
         print(error, file=sys.stderr)
+        return 1
+    except OSError:
+        print("Could not write the collection run log", file=sys.stderr)
         return 1
 
     if args.euraxess_text is not None:
