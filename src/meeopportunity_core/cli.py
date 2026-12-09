@@ -43,6 +43,7 @@ def main(argv: list[str] | None = None) -> int:
                 opportunity.deadline.isoformat() if opportunity.deadline else None
             ),
             "source_provider": opportunity.source_provider,
+            "source_page_type": opportunity.source_page_type,
             "collected_at": (
                 opportunity.collected_at.isoformat() if opportunity.collected_at else None
             ),
