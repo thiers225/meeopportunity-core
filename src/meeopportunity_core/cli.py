@@ -135,7 +135,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         with journal as log:
             try:
-                with httpx.Client(timeout=15.0) as client:
+                with httpx.Client(timeout=httpx.Timeout(15.0, read=45.0)) as client:
                     opportunities = collect_opportunity_batch(
                         queries, api_key=api_key, client=client
                     )

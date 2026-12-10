@@ -23,6 +23,7 @@ def test_search_prints_json(monkeypatch, capsys):
     def collect(queries, *, api_key, client):
         assert queries == ["funded PhD", "doctoral scholarships"]
         assert api_key == "test-key"
+        assert client.timeout.read == 45.0
         return [
             Opportunity(
                 "PhD en écologie",
