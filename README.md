@@ -37,7 +37,7 @@ Pour regrouper plusieurs recherches, passe chaque requête entre guillemets.
 uv run --locked meeopportunity-core "funded PhD in ecology" "doctoral scholarships in chemistry"
 ```
 
-Le Core demande une page à SerpApi par requête distincte et déduplique les résultats sur l’ensemble du lot. Une erreur SerpApi interrompt le lot avant l’écriture du JSON.
+Le Core demande une page à SerpApi par requête distincte et déduplique les résultats sur l’ensemble du lot. La CLI fixe le délai de lecture HTTP à 45 secondes. Une erreur SerpApi interrompt le lot avant l’écriture du JSON.
 
 Pour rejouer le même lot, enregistre les requêtes dans un fichier UTF-8, une par ligne. Les lignes vides et celles qui commencent par `#` sont ignorées. Tu peux combiner le fichier avec des requêtes passées dans la commande. Le Core traite d’abord les requêtes de la commande, puis celles du fichier.
 
