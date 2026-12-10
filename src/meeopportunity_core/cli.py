@@ -14,7 +14,7 @@ from .ingestion import collect_opportunity_batch
 from .models import Opportunity
 from .sources.euraxess import enrich_job_offer_deadline
 from .sources.serpapi import SerpApiError
-from .storage import load_opportunities, save_opportunities
+from .storage import load_opportunities, record_opportunity_deadline, save_opportunities
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -41,6 +41,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--list-stored", metavar="FILE", type=Path, help="List stored results without SerpApi"
     )
+    parser.add_argument(
+        "--record-deadline",
+        nargs=3,
+        metavar=("DATABASE", "URL", "DATE"),
+        help="Record a reviewed EURAXESS deadline (YYYY-MM-DD) without SerpApi",
+    )
+    parser.add_argument(
+        "--known-deadline", action="store_true", help="List only results with a known deadline"
+    )
     parser.add_argument("--search", metavar="TEXT", help="Search stored titles")
     parser.add_argument(
         "--page-type",
@@ -54,19 +63,28 @@ def main(argv: list[str] | None = None) -> int:
         help="Read a deadline from a local UTF-8 text file for a matching EURAXESS offer",
     )
     args = parser.parse_intermixed_args(argv)
-    if args.list_stored is None and (args.search is not None or args.page_type is not None):
-        parser.error("--search and --page-type require --list-stored")
+    listing_filters = args.search is not None or args.page_type is not None or args.known_deadline
+    if args.list_stored is None and listing_filters:
+        parser.error("--search, --page-type and --known-deadline require --list-stored")
+    collection_options = (
+        args.query_file, args.max_queries, args.run_log, args.database, args.euraxess_text
+    )
+    has_collection_args = args.queries or any(option is not None for option in collection_options)
+    if args.record_deadline is not None:
+        if has_collection_args or args.list_stored is not None or args.exclude_expired:
+            parser.error("--record-deadline must be used on its own")
+        return _record_deadline(parser, *args.record_deadline)
     if args.list_stored is not None:
-        collection_options = (
-            args.query_file, args.max_queries, args.run_log, args.database, args.euraxess_text
-        )
-        if args.queries or any(option is not None for option in collection_options):
+        if has_collection_args:
             parser.error("--list-stored cannot be combined with collection options")
         if args.search is not None and not args.search.strip():
             parser.error("--search must not be blank")
         try:
             opportunities = load_opportunities(
-                args.list_stored, title_query=args.search, page_type=args.page_type
+                args.list_stored,
+                title_query=args.search,
+                page_type=args.page_type,
+                known_deadline=args.known_deadline,
             )
         except (OSError, sqlite3.Error, ValueError):
             print("Could not read opportunities from SQLite", file=sys.stderr)
@@ -176,6 +194,29 @@ def _enrich_matching_offer(
             opportunities[index] = enrich_job_offer_deadline(opportunity, page_text)
             return
     print("EURAXESS offer URL not found in the search results", file=sys.stderr)
+
+
+def _record_deadline(
+    parser: argparse.ArgumentParser, database: str, source_url: str, deadline_text: str
+) -> int:
+    if classify_source_page(source_url) != "job_offer":
+        parser.error("--record-deadline requires a EURAXESS job offer URL")
+    try:
+        deadline = date.fromisoformat(deadline_text)
+    except ValueError:
+        parser.error("--record-deadline requires a valid YYYY-MM-DD date")
+    if deadline.isoformat() != deadline_text:
+        parser.error("--record-deadline requires a valid YYYY-MM-DD date")
+
+    try:
+        updated = record_opportunity_deadline(Path(database), source_url, deadline)
+    except (OSError, sqlite3.Error):
+        print("Could not update the deadline in SQLite", file=sys.stderr)
+        return 1
+    if not updated:
+        print("EURAXESS offer URL not found in the local catalog", file=sys.stderr)
+        return 1
+    return 0
 
 
 def _print_opportunities(

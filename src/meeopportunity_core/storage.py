@@ -60,6 +60,7 @@ def load_opportunities(
     *,
     title_query: str | None = None,
     page_type: SourcePageType | None = None,
+    known_deadline: bool = False,
 ) -> list[Opportunity]:
     """Read saved announcements by collection date, with optional catalog filters."""
     title_contains = title_query.strip().casefold() if title_query is not None else ""
@@ -70,10 +71,11 @@ def load_opportunities(
             SELECT title, source_url, deadline, source_provider, collected_at,
                    source_page_type
             FROM opportunities
-            WHERE ? IS NULL OR source_page_type = ?
+            WHERE (? IS NULL OR source_page_type = ?)
+              AND (NOT ? OR deadline IS NOT NULL)
             ORDER BY julianday(collected_at) DESC, url_key
             """,
-            (page_type, page_type),
+            (page_type, page_type, known_deadline),
         )
         return [
             Opportunity(
@@ -88,3 +90,14 @@ def load_opportunities(
             in rows
             if title_contains in title.casefold()
         ]
+
+
+def record_opportunity_deadline(database: Path, source_url: str, deadline: date) -> bool:
+    """Update the deadline of an existing row identified by its exact source URL."""
+    uri = database.resolve().as_uri() + "?mode=rw"
+    with closing(sqlite3.connect(uri, uri=True, autocommit=False)) as connection, connection:
+        update = connection.execute(
+            "UPDATE opportunities SET deadline = ? WHERE url_key = ? AND source_url = ?",
+            (deadline.isoformat(), json.dumps(canonical_url_key(source_url)), source_url),
+        )
+        return update.rowcount == 1
