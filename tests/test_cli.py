@@ -12,6 +12,30 @@ from meeopportunity_core.sources.serpapi import SerpApiError
 from meeopportunity_core.storage import save_opportunities
 
 
+def test_records_a_reviewed_deadline_and_filters_locally(monkeypatch, capsys, tmp_path):
+    monkeypatch.delenv("SERPAPI_API_KEY", raising=False)
+    database = tmp_path / "catalog.sqlite3"
+    source_url = "https://euraxess.ec.europa.eu/jobs/123456"
+    save_opportunities(
+        database,
+        [
+            Opportunity("Reviewed PhD", source_url, None, source_page_type="job_offer"),
+            Opportunity(
+                "Pending PhD",
+                "https://euraxess.ec.europa.eu/jobs/654321",
+                None,
+                source_page_type="job_offer",
+            ),
+        ],
+    )
+    assert cli.main(["--record-deadline", str(database), source_url, "2027-01-15"]) == 0
+    assert capsys.readouterr().out == ""
+    assert cli.main(["--list-stored", str(database), "--known-deadline"]) == 0
+    row, = json.loads(capsys.readouterr().out)
+    assert row["source_url"] == source_url
+    assert row["deadline"] == "2027-01-15"
+
+
 def test_demo_runs_without_api_key(monkeypatch, capsys):
     monkeypatch.delenv("SERPAPI_API_KEY", raising=False)
 

@@ -98,6 +98,17 @@ Le résultat contient des annonces candidates dédupliquées dans l’ordre de d
 
 Pour enrichir une fiche EURAXESS dont tu disposes déjà du texte, utilise `enrich_job_offer_deadline(opportunity, page_text)` depuis `meeopportunity_core.sources.euraxess`. La fonction lit la date locale dans le champ `Application Deadline`. Les échéances absentes ou ambiguës restent inconnues.
 
+## Revoir le catalogue pilote
+
+Ouvre la fiche EURAXESS et relève sa date limite de candidature. Enregistre la date au format `YYYY-MM-DD` avec l’URL exacte qui figure dans le catalogue.
+
+```powershell
+uv run --locked meeopportunity-core --record-deadline opportunites.sqlite3 "<URL exacte de la fiche>" "<YYYY-MM-DD>"
+uv run --locked meeopportunity-core --list-stored opportunites.sqlite3 --page-type job_offer --known-deadline --exclude-expired
+```
+
+La première commande met à jour uniquement l’échéance d’une fiche déjà stockée. La seconde affiche les fiches d’offres dont la date est connue et non dépassée. La liste complète reste accessible via `--list-stored` pour revoir les liens et les dates inconnues. Ces commandes utilisent la base locale et ne consomment aucun crédit SerpApi.
+
 ## Valider une collecte réelle
 
 Avec `SERPAPI_API_KEY` défini, lance deux fois la même requête dans une base de validation neuve. Cet essai envoie deux requêtes à SerpApi et peut consommer jusqu’à deux crédits.
