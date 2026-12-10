@@ -4,14 +4,39 @@ MeeOpportunity Core est un moteur Python de collecte et de traitement d’annonc
 
 **État du projet** — Le Core peut collecter, normaliser et dédupliquer les annonces candidates de plusieurs requêtes SerpApi. La collecte se lance depuis la ligne de commande ou depuis Python.
 
-## Rôle du Core
+## Fonctionnement du Core
 
-Le pipeline prévu part de requêtes planifiées. Il découvre les annonces via SerpApi, les API officielles et les flux RSS, extrait les informations dont la collecte est autorisée, puis classe, normalise et déduplique les résultats avant le contrôle qualité. SerpApi sert à découvrir les annonces. La vérification s’appuie sur les sources originales.
+### De la recherche au catalogue
 
-- Conserver l’URL originale, le fournisseur et l’horodatage de collecte. Privilégier la source institutionnelle.
-- Dédupliquer par URL canonique, puis rapprocher les annonces par titre, organisation et lieu. Soumettre les cas ambigus à une revue.
-- Signaler les échéances inconnues et distinguer les annonces actives, expirées et retirées. Distinguer un financement non précisé d’une annonce non financée.
-- Journaliser les collectes, permettre leur relance sans créer de doublons et respecter les droits de collecte, de stockage et de redistribution propres à chaque source.
+```mermaid
+flowchart TD
+    A["Requêtes CLI ou fichier UTF-8"] --> B["CLI<br/>Vérifie le plafond de requêtes"]
+    B --> C["SerpApi<br/>Une page par requête distincte"]
+    C --> D["Normalisation<br/>Titre, URL d’origine, fournisseur et horodatage UTC"]
+    D --> E["Déduplication par URL canonique"]
+    E --> F["Classification des liens EURAXESS"]
+    F --> G["Annonces candidates"]
+    G -->|"Sans stockage"| H["Sortie JSON<br/>Filtre d’échéance facultatif"]
+    G -->|"--database"| I["Catalogue SQLite<br/>Une annonce par URL canonique"]
+    I -->|"L’écriture précède le filtrage"| H
+    G -.->|"--run-log sans stockage"| J["Journal JSONL<br/>Statut et compteurs de la collecte"]
+    I -.->|"--run-log après tentative d’écriture"| J
+    C -.->|"Échec SerpApi avec --run-log"| J
+```
+
+Le Core conserve l’URL d’origine. Il utilise une clé canonique pour comparer les liens dans un même lot et entre les collectes enregistrées. La classification EURAXESS distingue les fiches d’offres, les pages de financement et les articles. Un format inconnu reste dans les résultats.
+
+### Consultation et revue hors ligne
+
+```mermaid
+flowchart LR
+    A["Fiche EURAXESS consultée"] --> B["Échéance relevée sur la fiche"]
+    B -->|"--record-deadline avec l’URL exacte"| C["Catalogue SQLite"]
+    C -->|"--list-stored"| D["Lecture seule et filtres<br/>Titre, type de page et échéance"]
+    D --> E["Résultats JSON"]
+```
+
+La consultation locale et la saisie d’une échéance ne déclenchent aucun appel à SerpApi. Une date absente reste inconnue. Une date future indique que l’échéance n’est pas dépassée. La disponibilité de l’offre reste à confirmer sur la fiche source.
 
 ## Collecter une page de résultats
 
